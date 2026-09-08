@@ -9,7 +9,7 @@ type ActivityEntry = {
   message: string;
 };
 
-export function DashboardView() {
+export function DashboardView({ onBack }: { onBack: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fpsFrameRef = useRef<number | null>(null);
@@ -106,13 +106,17 @@ export function DashboardView() {
       return;
     }
 
+    let lastFpsUpdate = 0;
     const sampleFrame = (timestamp: number) => {
       const frameTimes = fpsTimesRef.current;
       frameTimes.push(timestamp);
       if (frameTimes.length > 30) frameTimes.shift();
-      if (frameTimes.length > 1) {
+      if (frameTimes.length > 1 && timestamp - lastFpsUpdate >= 500) {
         const elapsed = frameTimes[frameTimes.length - 1] - frameTimes[0];
-        if (elapsed > 0) setFps(Math.round(((frameTimes.length - 1) / elapsed) * 1000));
+        if (elapsed > 0) {
+          setFps(Math.round(((frameTimes.length - 1) / elapsed) * 1000));
+          lastFpsUpdate = timestamp;
+        }
       }
       fpsFrameRef.current = requestAnimationFrame(sampleFrame);
     };
@@ -142,12 +146,19 @@ export function DashboardView() {
   return (
     <div className="app">
       <header className="header">
-        <div className="brand">
-          <div className="logo" aria-hidden="true">S</div>
+        <div className="header-left">
+          <button className="back-button" type="button" onClick={onBack} aria-label="Back to home">
+            <span aria-hidden="true">←</span>
+            <span>Back</span>
+          </button>
 
-          <div>
-            <h1>Setu</h1>
-            <p>Indian Sign Language to voice</p>
+          <div className="brand">
+            <div className="logo" aria-hidden="true">S</div>
+
+            <div>
+              <h1>Setu</h1>
+              <p>Indian Sign Language to voice</p>
+            </div>
           </div>
         </div>
 
@@ -293,7 +304,7 @@ function App() {
   const [showConsole, setShowConsole] = useState(false);
 
   return showConsole ? (
-    <SetuDashboard />
+    <SetuDashboard onBack={() => setShowConsole(false)} />
   ) : (
     <SetuLanding onLaunch={() => setShowConsole(true)} />
   );

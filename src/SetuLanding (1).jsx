@@ -54,9 +54,73 @@ const IMAGES = {
 export default function SetuLanding({ onLaunch }) {
   const [heroIn, setHeroIn] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const rootRef = useRef(null);
   useEffect(() => {
     const t = setTimeout(() => setHeroIn(true), 80);
     return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    let animationFrame = 0;
+    let isAnimating = false;
+    let currentX = 0;
+    let currentY = 0;
+    let targetX = 0;
+    let targetY = 0;
+
+    const animatePointer = () => {
+      currentX += (targetX - currentX) * 0.08;
+      currentY += (targetY - currentY) * 0.08;
+      root.style.setProperty("--mouse-x", `${currentX.toFixed(2)}px`);
+      root.style.setProperty("--mouse-y", `${currentY.toFixed(2)}px`);
+      if (Math.abs(targetX - currentX) < 0.01 && Math.abs(targetY - currentY) < 0.01) {
+        currentX = targetX;
+        currentY = targetY;
+        isAnimating = false;
+        return;
+      }
+      animationFrame = requestAnimationFrame(animatePointer);
+    };
+
+    const requestPointerAnimation = () => {
+      if (!isAnimating) {
+        isAnimating = true;
+        animationFrame = requestAnimationFrame(animatePointer);
+      }
+    };
+
+    const handlePointerMove = (event) => {
+      targetX = (event.clientX - window.innerWidth / 2) * 0.012;
+      targetY = (event.clientY - window.innerHeight / 2) * 0.008;
+      requestPointerAnimation();
+    };
+
+    const resetPointer = () => {
+      targetX = 0;
+      targetY = 0;
+      requestPointerAnimation();
+    };
+
+    const updateScrollProgress = () => {
+      const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = scrollableHeight > 0 ? (window.scrollY / scrollableHeight) * 100 : 0;
+      root.style.setProperty("--scroll-progress", `${progress}%`);
+    };
+
+    root.addEventListener("pointermove", handlePointerMove);
+    root.addEventListener("pointerleave", resetPointer);
+    window.addEventListener("scroll", updateScrollProgress, { passive: true });
+    updateScrollProgress();
+
+    return () => {
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      root.removeEventListener("pointermove", handlePointerMove);
+      root.removeEventListener("pointerleave", resetPointer);
+      window.removeEventListener("scroll", updateScrollProgress);
+    };
   }, []);
 
   const scrollToHow = () => {
@@ -65,7 +129,8 @@ export default function SetuLanding({ onLaunch }) {
   };
 
   return (
-    <div className="landing-root">
+    <div className="landing-root" ref={rootRef}>
+      <div className="scroll-progress" aria-hidden="true"><span /></div>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
@@ -88,7 +153,7 @@ export default function SetuLanding({ onLaunch }) {
           color: var(--text);
           font-family: 'Inter', sans-serif;
           min-height: 100vh;
-          overflow-x: hidden;
+          overflow-x: clip;
           position: relative;
         }
         .landing-root * { box-sizing: border-box; }
@@ -410,6 +475,66 @@ export default function SetuLanding({ onLaunch }) {
           .nav-cta { display: none; }
         }
         @media (prefers-reduced-motion: reduce) { .nav-links { transition: none; } }
+
+        /* sharpen the first viewport and give tablet layouts more room to breathe */
+        .landing-root { background: radial-gradient(circle at 78% 4%, rgba(94,200,242,0.08), transparent 28rem), var(--bg); }
+        .landing-root > .hero,
+        .landing-root > .stat-strip,
+        .landing-root > .capabilities,
+        .landing-root > .workflow,
+        .landing-root > .experience,
+        .landing-root > .platforms,
+        .landing-root > .trust,
+        .landing-root > .language,
+        .landing-root > .final-cta { content-visibility: auto; contain-intrinsic-size: 700px; }
+        .landing-root { --mouse-x: 0px; --mouse-y: 0px; --scroll-progress: 0%; scroll-behavior: smooth; }
+        .landing-root::after { position: fixed; top: 0; left: 0; z-index: 30; width: var(--scroll-progress); height: 2px; background: linear-gradient(90deg, var(--signal), var(--sky), var(--violet)); box-shadow: 0 0 14px rgba(79,209,197,0.5); content: ''; pointer-events: none; }
+        .scroll-progress { position: fixed; top: 2px; right: 0; left: 0; z-index: 29; height: 1px; background: rgba(138,147,163,0.12); pointer-events: none; }
+        .scroll-progress span { display: block; width: var(--scroll-progress); height: 100%; background: rgba(255,255,255,0.18); }
+        .nav { box-shadow: 0 8px 30px rgba(0,0,0,0.12); }
+        .nav-links a { position: relative; transition: color 180ms ease; }
+        .nav-links a::after { position: absolute; right: 0; bottom: -8px; left: 0; height: 1px; background: var(--signal); content: ''; opacity: 0; transform: scaleX(0); transition: opacity 180ms ease, transform 180ms ease; }
+        .nav-links a:hover::after, .nav-links a:focus-visible::after { opacity: 1; transform: scaleX(1); }
+        .hero { padding-top: 84px; }
+        .hero-grid { gap: clamp(36px, 6vw, 84px); }
+        .hero h1 { max-width: 560px; font-size: clamp(42px, 5vw, 66px); letter-spacing: -1.6px; }
+        .hero p.sub { max-width: 500px; }
+        .hero-visual { min-height: 390px; height: clamp(390px, 42vw, 500px); padding: 16px; border: 1px solid rgba(138,147,163,0.28); border-radius: 22px; background: linear-gradient(145deg, rgba(35,43,56,0.88), rgba(20,25,34,0.78)); box-shadow: 0 26px 70px rgba(0,0,0,0.3), 0 0 50px rgba(79,209,197,0.07); transform: translate3d(var(--mouse-x), var(--mouse-y), 0); transition: transform 120ms ease-out; will-change: transform; }
+        .hero-visual .img-frame { border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
+        .hero-visual .img-frame::after { position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(10,14,18,0.04), transparent 48%, rgba(10,14,18,0.55)); content: ''; pointer-events: none; }
+        .hero-visual .img-caption { z-index: 3; padding: 6px 10px; border: 1px solid rgba(79,209,197,0.3); border-radius: 6px; background: rgba(10,14,18,0.62); color: var(--signal); }
+        .hero-visual .signal-svg { z-index: 4; }
+        .btn-primary, .btn-ghost, .nav-cta { transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 180ms ease; }
+        .btn-primary:hover, .nav-cta:hover { box-shadow: 0 10px 28px rgba(79,209,197,0.18); transform: translateY(-2px); }
+        .btn-ghost:hover { border-color: rgba(79,209,197,0.5); background: rgba(79,209,197,0.06); transform: translateY(-2px); }
+        .stat-strip { position: relative; }
+        .stat-strip::before { position: absolute; top: -1px; left: 0; width: 22%; height: 2px; background: linear-gradient(90deg, var(--signal), transparent); content: ''; }
+
+        @media (max-width: 980px) and (min-width: 721px) {
+          .wrap, .hero-grid, .stat-grid, .workflow-inner, .experience-inner, .platforms-inner, .trust-layout, .language-layout { max-width: 900px; }
+          .hero { padding-top: 68px; padding-bottom: 70px; }
+          .hero-grid { gap: 32px; }
+          .hero h1 { font-size: 52px; }
+          .hero-visual { min-height: 330px; height: 330px; }
+          .cap-grid { grid-template-columns: repeat(2, 1fr); }
+          .workflow-grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+          .workflow-stage { padding: 18px; }
+          .workflow-art { height: 135px; }
+          .workflow-stage h3 { font-size: 18px; }
+        }
+
+        @media (max-width: 560px) {
+          .hero { padding-top: 56px; padding-bottom: 62px; }
+          .hero h1 { font-size: clamp(39px, 12vw, 52px); letter-spacing: -1px; }
+          .hero-actions { align-items: stretch; flex-direction: column; }
+          .btn-primary, .btn-ghost { width: 100%; }
+          .hero-visual { min-height: 280px; height: 76vw; padding: 9px; border-radius: 16px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .landing-root { scroll-behavior: auto; }
+          .hero-visual { transform: none; transition: none; }
+        }
       `}</style>
 
       <div className="glow glow-1" />
@@ -529,7 +654,7 @@ export default function SetuLanding({ onLaunch }) {
               <article className="workflow-stage">
                 <span className="workflow-number">01</span>
                 <div className="workflow-art">
-                  <img src={IMAGES.hero} alt="A person using Indian Sign Language in front of a camera" />
+                  <img src={IMAGES.hero} alt="A person using Indian Sign Language in front of a camera" loading="lazy" decoding="async" />
                   <span className="camera-frame-lines" />
                   <span className="tracking-dots" />
                 </div>
@@ -718,8 +843,8 @@ export default function SetuLanding({ onLaunch }) {
         <div className="footer-row" style={{ alignItems: "center" }}>
           <span>SETU · SIGN-TO-VOICE</span>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div className="img-frame" style={{ width: 26, height: 26, borderRadius: "50%" }}>
-              <img src={IMAGES.team} alt="Team BTC" />
+              <div className="img-frame" style={{ width: 26, height: 26, borderRadius: "50%" }}>
+              <img src={IMAGES.team} alt="Team BTC" loading="lazy" decoding="async" />
             </div>
             <span>Built by Team BTC</span>
           </div>

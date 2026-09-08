@@ -56,6 +56,27 @@
   border-bottom: 1px solid var(--line);
 }
 
+.header-left { display: flex; align-items: center; gap: 18px; }
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px 7px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease, color 180ms ease;
+}
+
+.back-button span:first-child { color: var(--signal); font-size: 18px; line-height: 0.7; }
+.back-button:hover { border-color: rgba(53, 210, 192, 0.55); background: var(--signal-dim); color: var(--text); }
+.back-button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
 .brand { display: flex; align-items: center; gap: 13px; }
 
 .logo {
