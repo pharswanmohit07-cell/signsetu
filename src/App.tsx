@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
 import SetuDashboard from "./SetuDashboard";
 import SetuLanding from "./SetuLanding (1).jsx";
+import { useHandTracking } from "./ml/useHandTracking";
 
 type ActivityEntry = {
   id: number;
@@ -18,40 +19,18 @@ export function DashboardView({ onBack }: { onBack: () => void }) {
   const [cameraStatus, setCameraStatus] = useState<"off" | "granted" | "denied">("off");
   const [cameraError, setCameraError] = useState("");
   const [fps, setFps] = useState<number | null>(null);
-  const [latency, setLatency] = useState<number | null>(null);
-  const [confidence, setConfidence] = useState<number | null>(null);
   const [language, setLanguage] = useState("en-IN");
   const [activityLog, setActivityLog] = useState<ActivityEntry[]>([]);
 
+  const tracking = useHandTracking(videoRef, cameraEnabled && cameraStatus === "granted");
+
   const languageOptions = {
-    "en-IN": { label: "English", speech: "I need to go to the station now." },
-    "hi-IN": { label: "Hindi", speech: "मुझे अभी स्टेशन जाना है।" },
-    "hi-Latn": { label: "Hinglish", speech: "Mujhe abhi station jaana hai." },
+    "en-IN": { label: "English", speech: "Waiting for a recognized sign." },
+    "hi-IN": { label: "Hindi", speech: "किसी संकेत की प्रतीक्षा है।" },
+    "hi-Latn": { label: "Hinglish", speech: "Kisi sign ka intezaar hai." },
   } as const;
 
   const selectedLanguage = languageOptions[language as keyof typeof languageOptions];
-
-  const recordDemoDetection = useCallback(() => {
-    const nextLatency = Math.floor(120 + Math.random() * 61);
-    const nextConfidence = Math.floor(91 + Math.random() * 7);
-    const timestamp = new Date().toLocaleTimeString([], { hour12: false });
-    const nextEntries = [
-      { message: `Voice streamed to meeting (${nextLatency}ms)` },
-      { message: `Refined: '${selectedLanguage.speech}'` },
-      { message: `Gesture detected (${nextConfidence}% confidence)` },
-    ];
-
-    setLatency(nextLatency);
-    setConfidence(nextConfidence);
-    setActivityLog((entries) => [
-      ...nextEntries.map((entry, index) => ({
-        ...entry,
-        id: Date.now() + index,
-        timestamp,
-      })),
-      ...entries,
-    ].slice(0, 8));
-  }, [selectedLanguage.speech]);
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -60,8 +39,6 @@ export function DashboardView({ onBack }: { onBack: () => void }) {
     setCameraEnabled(false);
     setCameraStatus("off");
     setFps(null);
-    setLatency(null);
-    setConfidence(null);
   };
 
   const startCamera = useCallback(async () => {
@@ -79,14 +56,13 @@ export function DashboardView({ onBack }: { onBack: () => void }) {
       setCameraEnabled(true);
       setCameraStatus("granted");
       if (videoRef.current) videoRef.current.srcObject = stream;
-      recordDemoDetection();
     } catch (error) {
       console.error("Camera error:", error);
       setCameraError("Camera permission was denied or the camera is unavailable.");
       setCameraEnabled(false);
       setCameraStatus("denied");
     }
-  }, [recordDemoDetection]);
+  }, []);
 
   useEffect(() => {
     const initialCameraRequest = window.setTimeout(() => {
@@ -129,68 +105,54 @@ export function DashboardView({ onBack }: { onBack: () => void }) {
   }, [cameraEnabled, cameraStatus]);
 
   useEffect(() => {
-    if (!cameraEnabled || cameraStatus !== "granted") {
-      return;
-    }
-
-    const detectionTimer = window.setInterval(() => {
-      recordDemoDetection();
-    }, 1000);
-
-    return () => window.clearInterval(detectionTimer);
-  }, [cameraEnabled, cameraStatus, recordDemoDetection]);
+    if (!tracking.isReady) return;
+    const timestamp = new Date().toLocaleTimeString([], { hour12: false });
+    setActivityLog((entries) => {
+      const message = tracking.handsDetected > 0
+        ? `Hand landmarks detected (${tracking.handsDetected} hand${tracking.handsDetected === 1 ? "" : "s"})`
+        : "Tracking active — no hands detected";
+      if (entries[0]?.message === message) return entries;
+      return [{ id: Date.now(), timestamp, message }, ...entries].slice(0, 8);
+    });
+  }, [tracking.handsDetected, tracking.isReady]);
 
   const cameraLabel = cameraStatus === "granted" ? "Camera connected" : cameraStatus === "denied" ? "Camera permission denied" : "Camera off";
   const cameraStatusText = cameraStatus === "granted" ? "Live camera is on" : cameraStatus === "denied" ? "Camera unavailable" : "Camera is off";
+  const systemText = tracking.error ? "Hand tracking error" : tracking.isReady ? "AI hand tracking active" : "Loading hand tracker";
 
   return (
     <div className="app">
       <header className="header">
         <div className="header-left">
           <button className="back-button" type="button" onClick={onBack} aria-label="Back to home">
-            <span aria-hidden="true">←</span>
-            <span>Back</span>
+            <span aria-hidden="true">←</span><span>Back</span>
           </button>
-
           <div className="brand">
             <div className="logo" aria-hidden="true">S</div>
-
-            <div>
-              <h1>Setu</h1>
-              <p>Indian Sign Language to voice</p>
-            </div>
+            <div><h1>Setu</h1><p>Indian Sign Language to voice</p></div>
           </div>
         </div>
-
         <div className="system-state">
           <span className={`status-dot ${cameraStatus !== "granted" ? "is-inactive" : ""}`} />
-          <span>{cameraStatus === "granted" ? "Camera permission granted" : cameraStatus === "denied" ? "Camera permission denied" : "Camera off"}</span>
+          <span>{systemText}</span>
         </div>
       </header>
 
       <main className="main">
         <section className="camera-panel">
           <div className="card-header">
-            <div>
-              <p className="eyebrow">Input / camera</p>
-              <h2>Live capture</h2>
-            </div>
+            <div><p className="eyebrow">Input / camera</p><h2>Live capture</h2></div>
             <span className={`live-badge ${cameraStatus !== "granted" ? "is-inactive" : ""}`}><span className="live-dot" /> {cameraStatus === "granted" ? "LIVE" : "OFF"}</span>
           </div>
 
           <div className="camera-frame">
             <video className={!cameraEnabled ? "is-hidden" : ""} ref={videoRef} autoPlay muted playsInline aria-label="Live camera feed" />
             {!cameraEnabled && <div className="camera-empty-state">
-              <span className="signal-orbit" aria-hidden="true" />
-              <span>Camera unavailable</span>
+              <span className="signal-orbit" aria-hidden="true" /><span>Camera unavailable</span>
               <small>{cameraError || "Turn on the camera to begin tracking"}</small>
               {cameraStatus === "denied" && <button className="retry-button" onClick={startCamera}>Try camera again</button>}
             </div>}
             <div className="camera-grid" aria-hidden="true" />
-            <svg className="landmark-overlay" viewBox="0 0 400 300" aria-hidden="true">
-              <path d="M158 83 L198 65 L238 82 L230 126 L202 149 L174 127 Z M174 127 L155 177 L143 236 M230 126 L249 177 L265 236 M155 177 L198 184 L249 177 M198 184 L198 250 M143 236 L126 272 M265 236 L282 272" />
-              <circle cx="158" cy="83" r="3" /><circle cx="198" cy="65" r="3" /><circle cx="238" cy="82" r="3" /><circle cx="174" cy="127" r="3" /><circle cx="230" cy="126" r="3" /><circle cx="198" cy="184" r="3" /><circle cx="143" cy="236" r="3" /><circle cx="265" cy="236" r="3" />
-            </svg>
             <div className="camera-corner camera-corner-top" aria-hidden="true" />
             <div className="camera-corner camera-corner-bottom" aria-hidden="true" />
             {cameraEnabled && <span className="camera-reticle" aria-hidden="true" />}
@@ -199,37 +161,25 @@ export function DashboardView({ onBack }: { onBack: () => void }) {
 
           <div className="camera-footer">
             <span className={`connection-mark ${cameraStatus !== "granted" ? "is-inactive" : ""}`} />
-            <span>{cameraLabel}</span>
-            <span className="footer-divider" />
+            <span>{cameraLabel}</span><span className="footer-divider" />
             <span className="muted">Position hands inside the frame</span>
-            <button className="camera-toggle" onClick={cameraEnabled ? stopCamera : startCamera}>
-              {cameraEnabled ? "Turn camera off" : "Turn camera on"}
-            </button>
+            <button className="camera-toggle" onClick={cameraEnabled ? stopCamera : startCamera}>{cameraEnabled ? "Turn camera off" : "Turn camera on"}</button>
           </div>
         </section>
 
         <section className="translation-panel">
           <div className="card-header">
-            <div>
-              <p className="eyebrow">Output / translation</p>
-              <h2>Signal becoming speech</h2>
-            </div>
-            <span className="ai-badge">AI active</span>
+            <div><p className="eyebrow">Output / translation</p><h2>Signal becoming speech</h2></div>
+            <span className="ai-badge">{tracking.isReady ? "AI active" : "AI loading"}</span>
           </div>
 
           <div className="translation-flow">
             <div className="translation-step raw-step">
               <span className="label">Detected sign</span>
-              <div className="detected-sign">Station</div>
-              <span className="raw-text">"Me station go now"</span>
+              <div className="detected-sign">{tracking.handsDetected > 0 ? "Hand detected" : "Waiting"}</div>
+              <span className="raw-text">{tracking.handsDetected > 0 ? `${tracking.handsDetected} hand landmark set${tracking.handsDetected === 1 ? "" : "s"} found` : "Show an ISL sign to the camera"}</span>
             </div>
-
-            <div className="transform-arrow" aria-hidden="true">
-              <span />
-              <strong>refine</strong>
-              <span />
-            </div>
-
+            <div className="transform-arrow" aria-hidden="true"><span /><strong>track</strong><span /></div>
             <div className="translation-step natural-step">
               <span className="label">Natural speech</span>
               <p className="natural-text">“{selectedLanguage.speech}”</p>
@@ -238,7 +188,7 @@ export function DashboardView({ onBack }: { onBack: () => void }) {
 
           <div className="voice-status">
             <span className="speaker" aria-hidden="true">◖</span>
-            <span><strong>Voice output</strong> active in {selectedLanguage.label}</span>
+            <span><strong>Voice output</strong> ready in {selectedLanguage.label}</span>
             <span className="voice-wave" aria-hidden="true"><i /><i /><i /><i /></span>
           </div>
           <div className="translation-actions">
@@ -252,49 +202,22 @@ export function DashboardView({ onBack }: { onBack: () => void }) {
 
       <section className="activity-card" aria-label="Live activity">
         <div className="activity-heading">
-          <div>
-            <p className="eyebrow">Live activity</p>
-            <h2>Recent translation events</h2>
-          </div>
-          <span className="activity-note">{activityLog.length ? "Streaming" : "Waiting for signal"}</span>
+          <div><p className="eyebrow">Live activity</p><h2>Recent tracking events</h2></div>
+          <span className="activity-note">{tracking.isReady ? "Streaming" : "Loading"}</span>
         </div>
-
         <div className="activity-log" aria-live="polite">
-          {activityLog.length === 0 ? (
-            <p className="activity-empty">Events will appear when camera tracking begins.</p>
-          ) : (
-            activityLog.map((entry) => (
-              <div className="activity-entry" key={entry.id}>
-                <time className="technical" dateTime={entry.timestamp}>{entry.timestamp}</time>
-                <span>{entry.message}</span>
-              </div>
-            ))
-          )}
+          {activityLog.length === 0 ? <p className="activity-empty">Events will appear when hand tracking begins.</p> : activityLog.map((entry) => (
+            <div className="activity-entry" key={entry.id}><time className="technical">{entry.timestamp}</time><span>{entry.message}</span></div>
+          ))}
+          {tracking.error && <div className="activity-entry"><span>MediaPipe: {tracking.error}</span></div>}
         </div>
       </section>
 
       <section className="metrics">
-        <div className="metric">
-          <span>End-to-end latency</span>
-          <strong className="technical">{latency === null ? "--" : `${latency} ms`}</strong>
-          {latency !== null && <small className="simulated-tag">simulated</small>}
-        </div>
-
-        <div className="metric">
-          <span>Gesture confidence</span>
-          <strong className="technical">{confidence === null ? "--" : `${confidence}%`}</strong>
-          {confidence !== null && <small className="simulated-tag">simulated</small>}
-        </div>
-
-        <div className="metric">
-          <span>Language</span>
-          <strong>{selectedLanguage.label}</strong>
-        </div>
-
-        <div className="metric">
-          <span>Voice</span>
-          <strong className="voice-value">Ready</strong>
-        </div>
+        <div className="metric"><span>Hand-tracker latency</span><strong className="technical">{tracking.latencyMs === null ? "--" : `${tracking.latencyMs} ms`}</strong></div>
+        <div className="metric"><span>Hands detected</span><strong className="technical">{tracking.handsDetected}</strong></div>
+        <div className="metric"><span>Language</span><strong>{selectedLanguage.label}</strong></div>
+        <div className="metric"><span>Model</span><strong className="voice-value">MediaPipe Hands</strong></div>
       </section>
     </div>
   );
@@ -302,12 +225,7 @@ export function DashboardView({ onBack }: { onBack: () => void }) {
 
 function App() {
   const [showConsole, setShowConsole] = useState(false);
-
-  return showConsole ? (
-    <SetuDashboard onBack={() => setShowConsole(false)} />
-  ) : (
-    <SetuLanding onLaunch={() => setShowConsole(true)} />
-  );
+  return showConsole ? <SetuDashboard onBack={() => setShowConsole(false)} /> : <SetuLanding onLaunch={() => setShowConsole(true)} />;
 }
 
 export default App;
