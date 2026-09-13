@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import SetuLanding from "./SetuLanding (1).jsx";
-
+// hi lol
 export function DashboardView({ onBack }: { onBack: () => void }) {
   const [prediction, setPrediction] = useState("Waiting...");
   const [confidence, setConfidence] = useState(0);
