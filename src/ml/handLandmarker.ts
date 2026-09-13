@@ -14,18 +14,26 @@ let landmarkerPromise: Promise<HandLandmarker> | null = null;
 
 async function createHandLandmarker(): Promise<HandLandmarker> {
   const vision = await FilesetResolver.forVisionTasks(WASM_PATH);
-
-  return HandLandmarker.createFromOptions(vision, {
-    baseOptions: {
-      modelAssetPath: MODEL_PATH,
-      delegate: "GPU",
-    },
-    runningMode: "VIDEO",
+  const options = {
+    runningMode: "VIDEO" as const,
     numHands: 2,
     minHandDetectionConfidence: 0.5,
     minHandPresenceConfidence: 0.5,
     minTrackingConfidence: 0.5,
-  });
+  };
+
+  try {
+    return await HandLandmarker.createFromOptions(vision, {
+      ...options,
+      baseOptions: { modelAssetPath: MODEL_PATH, delegate: "GPU" },
+    });
+  } catch (gpuError) {
+    console.warn("MediaPipe GPU delegate unavailable; falling back to CPU.", gpuError);
+    return HandLandmarker.createFromOptions(vision, {
+      ...options,
+      baseOptions: { modelAssetPath: MODEL_PATH, delegate: "CPU" },
+    });
+  }
 }
 
 export function loadHandLandmarker(): Promise<HandLandmarker> {
@@ -35,7 +43,6 @@ export function loadHandLandmarker(): Promise<HandLandmarker> {
       throw error;
     });
   }
-
   return landmarkerPromise;
 }
 
@@ -49,7 +56,6 @@ export async function detectHands(
 
 export async function closeHandLandmarker(): Promise<void> {
   if (!landmarkerPromise) return;
-
   const landmarker = await landmarkerPromise;
   landmarker.close();
   landmarkerPromise = null;
