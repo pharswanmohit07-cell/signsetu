@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { HandLandmarkerResult } from "@mediapipe/tasks-vision";
 import { detectHands, loadHandLandmarker } from "./handLandmarker";
 import { analyzeHands, type HandAnalysis } from "./fingerAnalyzer";
+import { TemporalGestureRecognizer, type GestureRecognition } from "./gestureRecognizer";
 
 export type HandTrackingState = {
   isReady: boolean;
@@ -10,6 +11,7 @@ export type HandTrackingState = {
   error: string;
   result: HandLandmarkerResult | null;
   handAnalysis: HandAnalysis[];
+  recognition: GestureRecognition | null;
 };
 
 export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, enabled: boolean) {
@@ -20,10 +22,12 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
     error: "",
     result: null,
     handAnalysis: [],
+    recognition: null,
   });
   const processingRef = useRef(false);
   const animationRef = useRef<number | null>(null);
   const previousResultRef = useRef<HandLandmarkerResult | null>(null);
+  const recognizerRef = useRef(new TemporalGestureRecognizer());
 
   useEffect(() => {
     if (!enabled) {
@@ -31,17 +35,13 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
       animationRef.current = null;
       processingRef.current = false;
       previousResultRef.current = null;
-      setState((current) => ({
-        ...current,
-        handsDetected: 0,
-        latencyMs: null,
-        result: null,
-        handAnalysis: [],
-      }));
+      recognizerRef.current.reset();
+      setState((current) => ({ ...current, handsDetected: 0, latencyMs: null, result: null, handAnalysis: [], recognition: null }));
       return;
     }
 
     let cancelled = false;
+    recognizerRef.current.reset();
 
     const start = async () => {
       try {
@@ -56,9 +56,11 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
             processingRef.current = true;
             const started = performance.now();
             try {
-              const result = await detectHands(video, performance.now());
+              const timestamp = Math.max(performance.now(), video.currentTime * 1000);
+              const result = await detectHands(video, timestamp);
               const handAnalysis = analyzeHands(result, previousResultRef.current ?? undefined);
               previousResultRef.current = result;
+              const recognition = recognizerRef.current.update(result, handAnalysis);
               if (!cancelled) {
                 setState((current) => ({
                   ...current,
@@ -66,15 +68,11 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
                   latencyMs: Math.round(performance.now() - started),
                   result,
                   handAnalysis,
+                  recognition,
                 }));
               }
             } catch (error) {
-              if (!cancelled) {
-                setState((current) => ({
-                  ...current,
-                  error: error instanceof Error ? error.message : "Hand tracking failed.",
-                }));
-              }
+              if (!cancelled) setState((current) => ({ ...current, error: error instanceof Error ? error.message : "Hand tracking failed." }));
             } finally {
               processingRef.current = false;
             }
@@ -84,14 +82,7 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
         void loop();
       } catch (error) {
         if (!cancelled) {
-          setState({
-            isReady: false,
-            handsDetected: 0,
-            latencyMs: null,
-            error: error instanceof Error ? error.message : "Unable to load MediaPipe Hand Landmarker.",
-            result: null,
-            handAnalysis: [],
-          });
+          setState({ isReady: false, handsDetected: 0, latencyMs: null, error: error instanceof Error ? error.message : "Unable to load MediaPipe Hand Landmarker.", result: null, handAnalysis: [], recognition: null });
         }
       }
     };
@@ -103,6 +94,7 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
       animationRef.current = null;
       processingRef.current = false;
       previousResultRef.current = null;
+      recognizerRef.current.reset();
     };
   }, [enabled, videoRef]);
 
