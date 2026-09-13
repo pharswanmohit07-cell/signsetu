@@ -12,6 +12,14 @@ const labels: Record<(typeof fingers)[number], string> = {
   pinky: "Pinky",
 };
 
+const fingerLandmarks: Record<(typeof fingers)[number], number> = {
+  thumb: 4,
+  index: 8,
+  middle: 12,
+  ring: 16,
+  pinky: 20,
+};
+
 const links: Array<[number, number]> = [
   [0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8],
   [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15],
@@ -25,7 +33,13 @@ function pattern(hand: HandAnalysis) {
   return `${open} fingers extended`;
 }
 
-function Overlay({ result }: { result: ReturnType<typeof useHandTracking>["result"] }) {
+function Overlay({
+  result,
+  hands,
+}: {
+  result: ReturnType<typeof useHandTracking>["result"];
+  hands: HandAnalysis[];
+}) {
   if (!result?.landmarks?.length) return null;
 
   return (
@@ -33,29 +47,69 @@ function Overlay({ result }: { result: ReturnType<typeof useHandTracking>["resul
       className="video-landmark-overlay"
       viewBox="0 0 1 1"
       preserveAspectRatio="none"
-      aria-label="Detected hand landmarks"
+      aria-label="Live hand and finger tracking overlay"
     >
-      {result.landmarks.slice(0, 2).map((hand, handIndex) => (
-        <g key={handIndex}>
-          {links.map(([a, b]) => (
-            <line
-              key={`${a}-${b}`}
-              x1={1 - hand[a].x}
-              y1={hand[a].y}
-              x2={1 - hand[b].x}
-              y2={hand[b].y}
+      {result.landmarks.slice(0, 2).map((hand, handIndex) => {
+        const analysis = hands[handIndex];
+        const xs = hand.map((point) => 1 - point.x);
+        const ys = hand.map((point) => point.y);
+        const minX = Math.max(0.01, Math.min(...xs) - 0.025);
+        const maxX = Math.min(0.99, Math.max(...xs) + 0.025);
+        const minY = Math.max(0.02, Math.min(...ys) - 0.04);
+        const maxY = Math.min(0.98, Math.max(...ys) + 0.025);
+
+        return (
+          <g key={handIndex}>
+            <rect
+              className="video-hand-box"
+              x={minX}
+              y={minY}
+              width={maxX - minX}
+              height={maxY - minY}
+              rx=".018"
             />
-          ))}
-          {hand.map((point, pointIndex) => (
-            <circle
-              key={pointIndex}
-              cx={1 - point.x}
-              cy={point.y}
-              r=".009"
-            />
-          ))}
-        </g>
-      ))}
+            {links.map(([a, b]) => (
+              <line
+                key={`${a}-${b}`}
+                x1={1 - hand[a].x}
+                y1={hand[a].y}
+                x2={1 - hand[b].x}
+                y2={hand[b].y}
+              />
+            ))}
+            {hand.map((point, pointIndex) => (
+              <circle
+                key={pointIndex}
+                cx={1 - point.x}
+                cy={point.y}
+                r={pointIndex === 0 ? ".014" : ".009"}
+              />
+            ))}
+            {analysis && fingers.map((name) => {
+              const landmark = hand[fingerLandmarks[name]];
+              const finger = analysis.fingers.find((item) => item.name === name);
+              if (!landmark || !finger) return null;
+              const x = 1 - landmark.x;
+              const y = landmark.y;
+              const labelX = Math.min(0.92, Math.max(0.08, x + (x > 0.55 ? -0.065 : 0.025)));
+              const labelY = Math.min(0.96, Math.max(0.04, y - 0.018));
+              return (
+                <g className={`video-finger-marker ${finger.extended ? "is-open" : "is-bent"}`} key={name}>
+                  <circle className="video-finger-point" cx={x} cy={y} r=".017" />
+                  <rect x={labelX - 0.034} y={labelY - 0.014} width=".068" height=".028" rx=".007" />
+                  <text x={labelX} y={labelY + 0.004} textAnchor="middle">{labels[name]}</text>
+                </g>
+              );
+            })}
+            <g className="video-hand-tag">
+              <rect x={minX} y={Math.max(0.01, minY - 0.032)} width=".13" height=".026" rx=".007" />
+              <text x={minX + 0.065} y={Math.max(0.01, minY - 0.014)} textAnchor="middle">
+                {analysis?.label || `Hand ${handIndex + 1}`} · {analysis ? pattern(analysis) : "Detected"}
+              </text>
+            </g>
+          </g>
+        );
+      })}
     </svg>
   );
 }
@@ -105,7 +159,7 @@ export default function VideoTranslator({ onBack }: Props) {
   const [fileName, setFileName] = useState("");
   const [playing, setPlaying] = useState(false);
   const [language, setLanguage] = useState("English");
-  const tracking = useHandTracking(videoRef, Boolean(source) && playing);
+  const tracking = useHandTracking(videoRef, Boolean(source));
 
   useEffect(() => {
     return () => {
@@ -158,7 +212,7 @@ export default function VideoTranslator({ onBack }: Props) {
         </div>
         <div className="system-state">
           <span className="status-dot" />
-          {tracking.isReady ? "AI video tracking active" : "Ready"}
+          {tracking.isReady ? "AI hand tracking active" : "Loading tracker"}
         </div>
       </header>
 
@@ -184,9 +238,9 @@ export default function VideoTranslator({ onBack }: Props) {
           <div className="card-header">
             <div>
               <p className="eyebrow">Input / uploaded video</p>
-              <h2>Video playback + landmarks</h2>
+              <h2>Video playback + live hand tracking</h2>
             </div>
-            <span className="ai-badge">{tracking.handsDetected} hands</span>
+            <span className="ai-badge">{tracking.handsDetected} hands · {tracking.isReady ? "Tracking" : "Loading"}</span>
           </div>
 
           <div className="camera-frame video-frame">
@@ -203,13 +257,18 @@ export default function VideoTranslator({ onBack }: Props) {
                   onEnded={() => setPlaying(false)}
                   aria-label="Uploaded ISL video"
                 />
-                <Overlay result={tracking.result} />
+                <Overlay result={tracking.result} hands={tracking.handAnalysis} />
+                <div className="video-tracking-hud" aria-live="polite">
+                  <span className="tracking-pulse" />
+                  <strong>{tracking.handsDetected > 0 ? `${tracking.handsDetected} hand${tracking.handsDetected === 1 ? "" : "s"} detected` : "Scanning for hands"}</strong>
+                  <span>{tracking.handAnalysis.reduce((count, hand) => count + hand.fingers.filter((finger) => finger.extended).length, 0)} fingers open</span>
+                </div>
               </>
             ) : (
               <div className="camera-empty-state">
                 <span className="signal-orbit" />
                 <span>Upload an ISL video</span>
-                <small>MP4, WebM or another browser-supported video</small>
+                <small>Hand landmarks, finger states and movement will appear directly over the video.</small>
               </div>
             )}
           </div>
@@ -239,11 +298,11 @@ export default function VideoTranslator({ onBack }: Props) {
           </div>
 
           <div className="video-output">
-            <span className="label">Detected sign</span>
+            <span className="label">Detected sign pattern</span>
             <strong>{output}</strong>
             <p>
-              Hand landmarks and finger movement are analyzed from the uploaded video. The final
-              word/sentence comes from the trained ISL classifier when its model is installed.
+              MediaPipe tracks the hand skeleton on every video frame. Each fingertip is labeled
+              and its OPEN/BENT state, bend angle and movement are shown alongside the video.
             </p>
             <div className="video-language-output">
               <span>Target language</span>
@@ -257,7 +316,7 @@ export default function VideoTranslator({ onBack }: Props) {
           <div className="voice-status">
             <span className="speaker">◖</span>
             <span>
-              <strong>Video translation</strong> {tracking.isReady ? "analyzing" : "idle"}
+              <strong>Video translation</strong> {tracking.isReady ? "analyzing each frame" : "loading hand tracker"}
             </span>
           </div>
         </section>
@@ -269,7 +328,7 @@ export default function VideoTranslator({ onBack }: Props) {
             <p className="eyebrow">Video analysis</p>
             <h2>Frame diagnostics</h2>
           </div>
-          <span className="activity-note">{playing ? "Streaming" : "Paused"}</span>
+          <span className="activity-note">{playing ? "Streaming" : "Frame ready"}</span>
         </div>
         <div className="video-diagnostics">
           <span>Hands <b>{tracking.handsDetected}/2</b></span>
