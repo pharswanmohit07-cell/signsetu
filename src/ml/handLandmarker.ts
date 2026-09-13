@@ -1,0 +1,56 @@
+import {
+  FilesetResolver,
+  HandLandmarker,
+  type HandLandmarkerResult,
+} from "@mediapipe/tasks-vision";
+
+const WASM_PATH = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
+const MODEL_PATH =
+  "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+
+export type HandTrackingResult = HandLandmarkerResult;
+
+let landmarkerPromise: Promise<HandLandmarker> | null = null;
+
+async function createHandLandmarker(): Promise<HandLandmarker> {
+  const vision = await FilesetResolver.forVisionTasks(WASM_PATH);
+
+  return HandLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath: MODEL_PATH,
+      delegate: "GPU",
+    },
+    runningMode: "VIDEO",
+    numHands: 2,
+    minHandDetectionConfidence: 0.5,
+    minHandPresenceConfidence: 0.5,
+    minTrackingConfidence: 0.5,
+  });
+}
+
+export function loadHandLandmarker(): Promise<HandLandmarker> {
+  if (!landmarkerPromise) {
+    landmarkerPromise = createHandLandmarker().catch((error) => {
+      landmarkerPromise = null;
+      throw error;
+    });
+  }
+
+  return landmarkerPromise;
+}
+
+export async function detectHands(
+  video: HTMLVideoElement,
+  timestampMs: number,
+): Promise<HandTrackingResult> {
+  const landmarker = await loadHandLandmarker();
+  return landmarker.detectForVideo(video, timestampMs);
+}
+
+export async function closeHandLandmarker(): Promise<void> {
+  if (!landmarkerPromise) return;
+
+  const landmarker = await landmarkerPromise;
+  landmarker.close();
+  landmarkerPromise = null;
+}
