@@ -129,7 +129,7 @@ export default function SetuLanding({ onLaunch }) {
   };
 
   return (
-    <div className="landing-root" ref={rootRef}>
+    <div className="landing-root performance-mode" ref={rootRef}>
       <div className="scroll-progress" aria-hidden="true"><span /></div>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
@@ -487,6 +487,10 @@ export default function SetuLanding({ onLaunch }) {
         .landing-root > .trust,
         .landing-root > .language,
         .landing-root > .final-cta { content-visibility: auto; contain-intrinsic-size: 700px; }
+        .workflow { background-size: 100% 100%; animation: none; contain: paint; }
+        .workflow::after { opacity: 0.1; animation: none; }
+        .reveal.in .flow-stage { animation-name: flow-stage-in; }
+        .flow-connector::after { animation: none; opacity: 0.7; }
         .landing-root { --mouse-x: 0px; --mouse-y: 0px; --scroll-progress: 0%; scroll-behavior: smooth; }
         .landing-root::after { position: fixed; top: 0; left: 0; z-index: 30; width: var(--scroll-progress); height: 2px; background: linear-gradient(90deg, var(--signal), var(--sky), var(--violet)); box-shadow: 0 0 14px rgba(79,209,197,0.5); content: ''; pointer-events: none; }
         .scroll-progress { position: fixed; top: 2px; right: 0; left: 0; z-index: 29; height: 1px; background: rgba(138,147,163,0.12); pointer-events: none; }
@@ -535,6 +539,40 @@ export default function SetuLanding({ onLaunch }) {
           .landing-root { scroll-behavior: auto; }
           .hero-visual { transform: none; transition: none; }
         }
+
+        .landing-root.performance-mode .glow { display: none; }
+        .landing-root.performance-mode * { animation: none !important; transition: none !important; }
+        .landing-root.performance-mode .reveal { opacity: 1; transform: none; }
+        .landing-root.performance-mode .hero-visual { transform: none; }
+        .landing-root.performance-mode .workflow::before,
+        .landing-root.performance-mode .workflow::after,
+        .landing-root.performance-mode .communication-flow::before,
+        .landing-root.performance-mode .communication-flow::after { display: none; }
+        .landing-root.performance-mode .workflow-stage,
+        .landing-root.performance-mode .communication-flow { background: var(--panel); box-shadow: none; }
+        .landing-root.performance-mode .workflow-stage:hover,
+        .landing-root.performance-mode .flow-stage:hover { transform: none; }
+        .landing-root.performance-mode .flow-connector::after { display: none; }
+        @keyframes workflow-beat {
+          0%, 8%, 100% { opacity: 0.62; transform: translateY(0); }
+          12%, 24% { opacity: 1; transform: translateY(-3px); }
+          28% { opacity: 0.62; transform: translateY(0); }
+        }
+        .landing-root.performance-mode .workflow-stage {
+          animation: workflow-beat 14s ease-in-out infinite !important;
+          will-change: opacity, transform;
+        }
+        .landing-root.performance-mode .workflow-grid > .reveal:nth-child(1) .workflow-stage { animation-delay: 0s !important; }
+        .landing-root.performance-mode .workflow-grid > .reveal:nth-child(2) .workflow-stage { animation-delay: -4.66s !important; }
+        .landing-root.performance-mode .workflow-grid > .reveal:nth-child(3) .workflow-stage { animation-delay: -9.33s !important; }
+        .landing-root.performance-mode .flow-stage {
+          animation: workflow-beat 14s ease-in-out infinite !important;
+          will-change: opacity, transform;
+        }
+        .landing-root.performance-mode .flow-stages > .flow-stage:nth-of-type(1) { animation-delay: 0s !important; }
+        .landing-root.performance-mode .flow-stages > .flow-stage:nth-of-type(3) { animation-delay: -3.5s !important; }
+        .landing-root.performance-mode .flow-stages > .flow-stage:nth-of-type(5) { animation-delay: -7s !important; }
+        .landing-root.performance-mode .flow-stages > .flow-stage:nth-of-type(7) { animation-delay: -10.5s !important; }
       `}</style>
 
       <div className="glow glow-1" />
