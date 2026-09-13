@@ -17,9 +17,11 @@ async function createHandLandmarker(): Promise<HandLandmarker> {
   const options = {
     runningMode: "VIDEO" as const,
     numHands: 2,
-    minHandDetectionConfidence: 0.5,
-    minHandPresenceConfidence: 0.5,
-    minTrackingConfidence: 0.5,
+    // Slightly lower thresholds improve recall for smaller/darker hands in uploaded clips.
+    // Temporal recognition below prevents a single weak detection from becoming a sign.
+    minHandDetectionConfidence: 0.35,
+    minHandPresenceConfidence: 0.35,
+    minTrackingConfidence: 0.4,
   };
 
   try {
@@ -46,10 +48,7 @@ export function loadHandLandmarker(): Promise<HandLandmarker> {
   return landmarkerPromise;
 }
 
-export async function detectHands(
-  video: HTMLVideoElement,
-  timestampMs: number,
-): Promise<HandTrackingResult> {
+export async function detectHands(video: HTMLVideoElement, timestampMs: number): Promise<HandTrackingResult> {
   const landmarker = await loadHandLandmarker();
   return landmarker.detectForVideo(video, timestampMs);
 }
