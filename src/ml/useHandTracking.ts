@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { HandLandmarkerResult } from "@mediapipe/tasks-vision";
 import { detectHands, loadHandLandmarker } from "./handLandmarker";
+import { analyzeHands, type HandAnalysis } from "./fingerAnalyzer";
 
 export type HandTrackingState = {
   isReady: boolean;
   handsDetected: number;
   latencyMs: number | null;
   error: string;
+  result: HandLandmarkerResult | null;
+  handAnalysis: HandAnalysis[];
 };
 
 export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, enabled: boolean) {
@@ -14,16 +18,26 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
     handsDetected: 0,
     latencyMs: null,
     error: "",
+    result: null,
+    handAnalysis: [],
   });
   const processingRef = useRef(false);
   const animationRef = useRef<number | null>(null);
+  const previousResultRef = useRef<HandLandmarkerResult | null>(null);
 
   useEffect(() => {
     if (!enabled) {
       if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
       animationRef.current = null;
       processingRef.current = false;
-      setState((current) => ({ ...current, handsDetected: 0, latencyMs: null }));
+      previousResultRef.current = null;
+      setState((current) => ({
+        ...current,
+        handsDetected: 0,
+        latencyMs: null,
+        result: null,
+        handAnalysis: [],
+      }));
       return;
     }
 
@@ -43,11 +57,15 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
             const started = performance.now();
             try {
               const result = await detectHands(video, performance.now());
+              const handAnalysis = analyzeHands(result, previousResultRef.current ?? undefined);
+              previousResultRef.current = result;
               if (!cancelled) {
                 setState((current) => ({
                   ...current,
-                  handsDetected: result.landmarks.length,
+                  handsDetected: Math.min(result.landmarks.length, 2),
                   latencyMs: Math.round(performance.now() - started),
+                  result,
+                  handAnalysis,
                 }));
               }
             } catch (error) {
@@ -71,6 +89,8 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
             handsDetected: 0,
             latencyMs: null,
             error: error instanceof Error ? error.message : "Unable to load MediaPipe Hand Landmarker.",
+            result: null,
+            handAnalysis: [],
           });
         }
       }
@@ -82,6 +102,7 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
       if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
       animationRef.current = null;
       processingRef.current = false;
+      previousResultRef.current = null;
     };
   }, [enabled, videoRef]);
 
