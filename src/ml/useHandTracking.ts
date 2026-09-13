@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { detectHands, loadHandLandmarker } from "./handLandmarker";
 
 export type HandTrackingState = {
@@ -8,7 +8,7 @@ export type HandTrackingState = {
   error: string;
 };
 
-export function useHandTracking(videoRef: React.RefObject<HTMLVideoElement | null>, enabled: boolean) {
+export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, enabled: boolean) {
   const [state, setState] = useState<HandTrackingState>({
     isReady: false,
     handsDetected: 0,
@@ -33,17 +33,14 @@ export function useHandTracking(videoRef: React.RefObject<HTMLVideoElement | nul
       try {
         await loadHandLandmarker();
         if (cancelled) return;
-
         setState((current) => ({ ...current, isReady: true, error: "" }));
 
         const loop = async () => {
           if (cancelled) return;
-
           const video = videoRef.current;
           if (video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !processingRef.current) {
             processingRef.current = true;
             const started = performance.now();
-
             try {
               const result = await detectHands(video, performance.now());
               if (!cancelled) {
@@ -64,10 +61,8 @@ export function useHandTracking(videoRef: React.RefObject<HTMLVideoElement | nul
               processingRef.current = false;
             }
           }
-
           animationRef.current = requestAnimationFrame(() => void loop());
         };
-
         void loop();
       } catch (error) {
         if (!cancelled) {
@@ -82,7 +77,6 @@ export function useHandTracking(videoRef: React.RefObject<HTMLVideoElement | nul
     };
 
     void start();
-
     return () => {
       cancelled = true;
       if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
