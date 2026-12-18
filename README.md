@@ -1,75 +1,80 @@
-# React + TypeScript + Vite
+# Setu
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A computer-vision learning prototype exploring Indian Sign Language (ISL) hand-gesture recognition, visual tracking, and speech-oriented interaction.
 
-Currently, two official plugins are available:
+## Purpose and audience
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Setu is intended for developers and students exploring computer vision, browser-based landmark tracking, and accessible communication interfaces. The current implementation should be treated as a prototype, not a complete or validated ISL translation product.
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Landing page and dashboard UI.
+- Live-camera and uploaded-video interface modes.
+- Browser-side hand and face landmark tracking using MediaPipe Tasks Vision.
+- Visual hand/finger analysis and a temporal gesture-recognition fallback.
+- An experimental local Flask integration path for prediction and mirror-mode endpoints.
+- A sample console image for illustrating the UI.
 
-## Expanding the ESLint configuration
+**Important limitation:** the gesture-recognition source describes a temporal fallback while a trained ISL model is still to be supplied. A trained end-to-end ISL translation model and reliable sentence-level translation are not established by the tracked code. Do not present the marketing copy as proof of those capabilities.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Tech stack
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- React 19
+- TypeScript
+- Vite
+- MediaPipe Tasks Vision
+- ONNX Runtime Web dependency
+- Experimental Python path: Flask, OpenCV, MediaPipe, TensorFlow, and pyttsx3
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Screenshots and demo
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+![Setu console screenshot](public/images/console-screenshot.jpg)
 
+TODO: add a verified hosted demo link. The repository contains a screenshot asset but no verified public deployment URL.
+
+## Prerequisites
+
+- Node.js
+- npm
+
+The browser frontend can be installed and started independently. The legacy Python backend path is experimental: the root does not currently contain a complete Python requirements file, and the model artifacts expected by `app.py` are not present in the tracked tree.
+
+## Install and run the frontend
+
+From the repository root:
+
+```bash
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Build and preview:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm run build
+npm run preview
 ```
+
+Run linting:
+
+```bash
+npm run lint
+```
+
+The Vite development server prints its local URL in the terminal.
+
+## Environment variables
+
+No frontend environment-variable names were identified in the inspected Vite source/configuration. The experimental Flask path currently calls local endpoints on `http://localhost:5000`; configure that integration only after adding and documenting a complete backend setup.
+
+## Tests
+
+No automated test script or test directory was identified in the current repository scan.
+
+## Project status
+
+Prototype / in progress. The UI and landmark-tracking components are present. Trained ISL model supply, backend dependency packaging, model evaluation, and end-to-end translation validation remain TODO.
+
+## License
+
+MIT License (see [LICENSE](LICENSE)).
