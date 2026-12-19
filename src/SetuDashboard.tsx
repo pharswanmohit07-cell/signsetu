@@ -2,28 +2,37 @@ import { useState } from "react";
 import { DashboardView } from "./App";
 import VideoTranslator from "./VideoTranslator";
 
-function SetuDashboard({ onBack }: { onBack: () => void }) {
-  const [view, setView] = useState<"camera" | "video">("camera");
+type SetuDashboardProps = {
+  onBack: () => void;
+};
 
-  if (view === "video") {
-    return (
-      <div>
-        <div className="mode-switch">
-          <button className="mode-button" onClick={() => setView("camera")}>Live camera</button>
-          <button className="mode-button active" onClick={() => setView("video")}>Upload video</button>
-        </div>
-        <VideoTranslator onBack={onBack} />
-      </div>
-    );
-  }
+function SetuDashboard({ onBack }: SetuDashboardProps) {
+  const [view, setView] = useState<"camera" | "video">("camera");
 
   return (
     <div>
       <div className="mode-switch">
-        <button className="mode-button active" onClick={() => setView("camera")}>Live camera</button>
-        <button className="mode-button" onClick={() => setView("video")}>Upload video</button>
+        <button
+          className={view === "camera" ? "mode-button active" : "mode-button"}
+          onClick={() => setView("camera")}
+          type="button"
+        >
+          Live camera
+        </button>
+        <button
+          className={view === "video" ? "mode-button active" : "mode-button"}
+          onClick={() => setView("video")}
+          type="button"
+        >
+          Upload video
+        </button>
       </div>
-      <DashboardView onBack={onBack} />
+
+      {view === "video" ? (
+        <VideoTranslator onBack={onBack} />
+      ) : (
+        <DashboardView onBack={onBack} />
+      )}
     </div>
   );
 }
