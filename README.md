@@ -73,3 +73,7 @@ export default defineConfig([
 ])
 
 ```
+
+## Credits
+
+SignSetu is a team project, and I contributed by building its frontend.
