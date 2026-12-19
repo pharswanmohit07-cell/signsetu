@@ -30,18 +30,21 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
   const recognizerRef = useRef(new TemporalGestureRecognizer());
 
   useEffect(() => {
+    // Keep the instance used by this effect stable for the cleanup closure.
+    const recognizer = recognizerRef.current;
+
     if (!enabled) {
       if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
       animationRef.current = null;
       processingRef.current = false;
       previousResultRef.current = null;
-      recognizerRef.current.reset();
+      recognizer.reset();
       setState((current) => ({ ...current, handsDetected: 0, latencyMs: null, result: null, handAnalysis: [], recognition: null }));
       return;
     }
 
     let cancelled = false;
-    recognizerRef.current.reset();
+    recognizer.reset();
 
     const start = async () => {
       try {
@@ -60,7 +63,7 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
               const result = await detectHands(video, timestamp);
               const handAnalysis = analyzeHands(result, previousResultRef.current ?? undefined);
               previousResultRef.current = result;
-              const recognition = recognizerRef.current.update(result, handAnalysis);
+              const recognition = recognizer.update(result, handAnalysis);
               if (!cancelled) {
                 setState((current) => ({
                   ...current,
@@ -94,7 +97,7 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, en
       animationRef.current = null;
       processingRef.current = false;
       previousResultRef.current = null;
-      recognizerRef.current.reset();
+      recognizer.reset();
     };
   }, [enabled, videoRef]);
 
