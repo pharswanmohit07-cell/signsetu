@@ -1,80 +1,64 @@
 # Setu
 
-A computer-vision learning prototype exploring Indian Sign Language (ISL) hand-gesture recognition, visual tracking, and speech-oriented interaction.
+Setu is a computer-vision learning prototype exploring Indian Sign Language (ISL) hand-gesture tracking and speech-oriented interfaces. It is intended for students and developers interested in browser computer vision and accessible interaction.
 
-## Purpose and audience
+> **Status:** Prototype / in progress. This repository does not currently contain a trained, validated ISL translation model or a packaged, reproducible backend. Do not treat the interface as a complete sign-language translator.
 
-Setu is intended for developers and students exploring computer vision, browser-based landmark tracking, and accessible communication interfaces. The current implementation should be treated as a prototype, not a complete or validated ISL translation product.
+## Features present in the repository
 
-## Features
-
-- Landing page and dashboard UI.
+- React landing page and dashboard.
 - Live-camera and uploaded-video interface modes.
-- Browser-side hand and face landmark tracking using MediaPipe Tasks Vision.
-- Visual hand/finger analysis and a temporal gesture-recognition fallback.
-- An experimental local Flask integration path for prediction and mirror-mode endpoints.
-- A sample console image for illustrating the UI.
+- Browser-side hand and face landmark tracking with MediaPipe Tasks Vision.
+- Finger-position analysis and experimental temporal gesture recognition.
+- A legacy local Flask integration path for prediction and mirror-mode endpoints.
 
-**Important limitation:** the gesture-recognition source describes a temporal fallback while a trained ISL model is still to be supplied. A trained end-to-end ISL translation model and reliable sentence-level translation are not established by the tracked code. Do not present the marketing copy as proof of those capabilities.
+## Technology
 
-## Tech stack
-
-- React 19
-- TypeScript
-- Vite
+- React 19, TypeScript, Vite
 - MediaPipe Tasks Vision
 - ONNX Runtime Web dependency
 - Experimental Python path: Flask, OpenCV, MediaPipe, TensorFlow, and pyttsx3
 
-## Screenshots and demo
+## Run the frontend
 
-![Setu console screenshot](public/images/console-screenshot.jpg)
-
-TODO: add a verified hosted demo link. The repository contains a screenshot asset but no verified public deployment URL.
-
-## Prerequisites
-
-- Node.js
-- npm
-
-The browser frontend can be installed and started independently. The legacy Python backend path is experimental: the root does not currently contain a complete Python requirements file, and the model artifacts expected by `app.py` are not present in the tracked tree.
-
-## Install and run the frontend
-
-From the repository root:
+Requirements: Node.js 22+ and npm.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Build and preview:
-
-```bash
-npm run build
-npm run preview
-```
-
-Run linting:
+To check the project:
 
 ```bash
 npm run lint
+npm run build
 ```
 
-The Vite development server prints its local URL in the terminal.
+The Vite server prints the local development URL in the terminal.
+
+## Screenshots and demo
+
+The repository contains a dashboard image at [public/images/console-screenshot.jpg](public/images/console-screenshot.jpg).
+
+The About section currently lists a Vercel URL, but the most recent recorded Vercel deployment failed. Do not rely on it as a working public demo until a new deployment is confirmed.
 
 ## Environment variables
 
-No frontend environment-variable names were identified in the inspected Vite source/configuration. The experimental Flask path currently calls local endpoints on `http://localhost:5000`; configure that integration only after adding and documenting a complete backend setup.
+No Vite frontend environment-variable names were identified in the inspected frontend source. The legacy Flask code currently uses local `localhost:5000` endpoints. It is not packaged for independent deployment yet.
 
-## Tests
+## Current limitations and TODOs
 
-No automated test script or test directory was identified in the current repository scan.
+- Supply and validate a trained ISL recognition model; the checked-in label list is not a trained model.
+- Package the Flask backend with a complete dependency manifest and model assets.
+- Add automated tests and verify the complete camera-to-translation workflow.
+- Confirm the source and publication permissions for all bundled photographs, hand/face imagery, and datasets before any public release.
+- Review the repository's full Git history for credentials and personal data; the current-tree review is not a substitute for a complete history scan.
 
-## Project status
+## Credits and contributor record
 
-Prototype / in progress. The UI and landmark-tracking components are present. Trained ISL model supply, backend dependency packaging, model evaluation, and end-to-end translation validation remain TODO.
+The default-branch commit history inspected for this README records 56 commits by `pharswanmohit07-cell` and 2 by `Anshul-Bartwal`. It does not show commits attributed to `viratpaudel`. Confirm any contributions made outside attributed commits before adding further collaborator credits.
 
 ## License
 
-MIT License (see [LICENSE](LICENSE)).
+The repository includes an MIT license for code. That license does not establish publication rights for third-party images, datasets, models, fonts, or other bundled assets. Asset permissions remain to be confirmed.
