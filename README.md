@@ -76,4 +76,4 @@ export default defineConfig([
 
 ## Credits
 
-SignSetu is a team project. Rohit Singh contributed by building the frontend.
+SignSetu is a team project, and I contributed by building its frontend.
